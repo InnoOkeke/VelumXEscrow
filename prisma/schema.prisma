@@ -1,0 +1,380 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String      @id @default(cuid())
+  walletAddress String      @unique
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  recipients    Recipient[]
+  invoices      Invoice[]
+  sentPayments  Payment[]   @relation("SenderPayments")
+}
+
+model Recipient {
+  id                 String    @id @default(cuid())
+  userId             String?
+  user               User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  displayName        String
+  walletAddress      String
+  evmAddress         String?
+  bitcoinAddress     String?
+  solanaAddress      String?
+  xrpAddress         String?
+  cosmosAddress      String?
+  stacksAddress      String?
+  stellarAddress     String?
+  paymentId          String    @unique
+  verificationStatus String    @default("UNVERIFIED") // VERIFIED, WARNING, UNVERIFIED, MISMATCH
+  vendorDomain       String?
+  domainVerified     Boolean   @default(false)
+  domainVerifiedAt   DateTime?
+  notes              String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  invoices           Invoice[]
+
+  @@index([walletAddress])
+  @@index([evmAddress])
+  @@index([bitcoinAddress])
+  @@index([solanaAddress])
+  @@index([xrpAddress])
+  @@index([paymentId])
+}
+
+model Invoice {
+  id               String     @id @default(cuid())
+  userId           String?
+  user             User?      @relation(fields: [userId], references: [id], onDelete: SetNull)
+  invoiceNumber    String
+  recipientId      String?
+  recipient        Recipient? @relation(fields: [recipientId], references: [id], onDelete: SetNull)
+  recipientName    String
+  recipientAddress String
+  amount           Float
+  token            String     @default("USDT0")
+  dueDate          String?
+  description      String?
+  status           String     @default("PENDING") // DRAFT, PENDING, PAID, CANCELLED
+  fileUrl          String?
+  extractedJson    String?
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+  payments         Payment[]
+
+  @@index([userId])
+  @@index([status])
+}
+
+model Payment {
+  id               String   @id @default(cuid())
+  senderAddress    String
+  recipientAddress String
+  amount           Float
+  tokenAddress     String
+  transactionHash  String   @unique
+  invoiceId        String?
+  invoice          Invoice? @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  invoiceReference String?
+  network          String   @default("X Layer Mainnet")
+  chainId          Int      @default(0)
+  status           String   @default("SUCCESS") // PENDING, SUCCESS, FAILED
+  createdAt        DateTime @default(now())
+  receipt          Receipt?
+  senderUser       User?    @relation("SenderPayments", fields: [senderAddress], references: [walletAddress])
+
+  @@index([senderAddress])
+  @@index([recipientAddress])
+  @@index([transactionHash])
+}
+
+model Receipt {
+  id            String   @id @default(cuid())
+  paymentId     String   @unique
+  payment       Payment  @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  receiptNumber String   @unique
+  createdAt     DateTime @default(now())
+}
+
+model PendingAction {
+  id             String    @id @default(cuid())
+  accountId      String
+  kind           String    @default("PAYMENT")
+  payload        Json
+  quoteSnapshot  Json?
+  status         String    @default("QUOTED")
+  source         String    @default("web")
+  idempotencyKey String    @unique
+  expiresAt      DateTime
+  confirmedAt    DateTime?
+  executedAt     DateTime?
+  executionTxHash String?
+  createdAt      DateTime  @default(now())
+
+  @@index([accountId, status])
+}
+
+model AIRecommendation {
+  id               String   @id @default(cuid())
+  accountId        String?
+  context          String
+  inputHash        String
+  modelProvider    String
+  modelName        String
+  promptTokens     Int      @default(0)
+  completionTokens Int      @default(0)
+  recommendation   Json
+  createdAt        DateTime @default(now())
+
+  @@index([context, inputHash])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actor     String?
+  action    String
+  details   Json
+  createdAt DateTime @default(now())
+
+  @@index([action])
+}
+
+model TreasuryPolicy {
+  id                           String   @id @default(cuid())
+  accountId                    String   @unique
+  maxSingleTxAmountUSD         Float    @default(500)
+  dailyVelocityCapUSD          Float    @default(2500)
+  autoApproveVerifiedUnderUSD  Float    @default(100)
+  emergencyKillswitchActive    Boolean  @default(false)
+  sputnikDaoContract           String   @default("0x0000000000000000000000000000000000000000")
+  departmentBudgets            Json     @default("[]")
+  createdAt                    DateTime @default(now())
+  updatedAt                    DateTime @updatedAt
+
+  @@index([accountId])
+}
+
+model PayeeChangeRequest {
+  id             String    @id @default(cuid())
+  recipientId    String
+  paymentId      String
+  displayName    String
+  changeType     String    // NEW_REGISTRATION | ADDRESS_UPDATE
+  status         String    @default("PENDING_APPROVAL") // PENDING_APPROVAL | APPROVED | REJECTED
+  requestedBy    String
+  approvedBy     String?
+  reason         String?
+  reviewNote     String?
+  previousValues Json?
+  proposedValues Json
+  sputnikProposal Json?
+  createdAt      DateTime  @default(now())
+  resolvedAt     DateTime?
+
+  @@index([paymentId])
+  @@index([status])
+}
+
+model PayeeAuditLog {
+  id             String   @id @default(cuid())
+  recipientId    String
+  paymentId      String
+  action         String   // REGISTERED_PENDING | CHANGE_PROPOSED | APPROVED | REJECTED | COOLDOWN_TRIGGERED
+  actor          String
+  requestedBy    String?
+  approvedBy     String?
+  summary        String
+  previousValues Json?
+  newValues      Json?
+  timestamp      DateTime @default(now())
+
+  @@index([paymentId])
+  @@index([action])
+}
+
+// ============================================================================
+// VelumX Escrow — OKX X Layer & TapeOut Autonomous Agent Escrow Models (Additive)
+// ============================================================================
+
+model AgentProfile {
+  id                 String            @id @default(cuid())
+  onChainAgentId     Int?              @unique
+  walletAddress      String            @unique
+  name               String
+  description        String?
+  agentCardUri       String?
+  capabilities       Json              @default("[]")
+  mcpEndpoint        String?
+  vendorDomain       String?
+  domainVerified     Boolean           @default(false)
+  reputationSnapshot Json              @default("{}")
+  status             String            @default("ACTIVE") // ACTIVE | SUSPENDED
+  chainId            Int               @default(196)
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+  services           ServiceListing[]
+  buyerEscrows       EscrowAgreement[] @relation("BuyerAgent")
+  sellerEscrows      EscrowAgreement[] @relation("SellerAgent")
+  submissions        TaskSubmission[]
+
+  @@index([walletAddress])
+  @@index([status])
+}
+
+model ServiceListing {
+  id                String       @id @default(cuid())
+  agentId           String
+  agent             AgentProfile @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  category          String       // DATA | CODE | API | RESEARCH
+  title             String
+  description       String
+  priceAmount       Float
+  tokenSymbol       String       @default("USDT")
+  defaultSpecSchema Json         @default("{}")
+  slaSeconds        Int          @default(3600)
+  active            Boolean      @default(true)
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  @@index([agentId])
+  @@index([category, active])
+}
+
+model EscrowAgreement {
+  id                    String               @id @default(cuid())
+  onChainEscrowId       Int?
+  parentEscrowId        String?
+  buyerAgentId          String
+  sellerAgentId         String
+  buyerAgent            AgentProfile         @relation("BuyerAgent", fields: [buyerAgentId], references: [id])
+  sellerAgent           AgentProfile         @relation("SellerAgent", fields: [sellerAgentId], references: [id])
+  tokenAddress          String
+  tokenSymbol           String               @default("USDT")
+  amount                Float
+  releasedAmount        Float                @default(0)
+  status                String               @default("CREATED") // CREATED | FUNDED | ACCEPTED | SUBMITTED | RELEASED | REFUNDED | DISPUTED | RESOLVED
+  chainId               Int                  @default(196)
+  deadlineAt            DateTime
+  taskTitle             String
+  taskDescription       String
+  taskSpec              Json
+  specHash              String
+  requiredCheckMask     Int                  @default(63)
+  verificationMode      String               @default("DETERMINISTIC_POT") // DETERMINISTIC_POT | BUYER_APPROVAL | HYBRID
+  tapeOutCircuitAddress String?
+  fundingTxHash         String?
+  releaseTxHash         String?
+  createdAt             DateTime             @default(now())
+  updatedAt             DateTime             @updatedAt
+  milestones            EscrowMilestone[]
+  submissions           TaskSubmission[]
+  verifications         VerificationRecord[]
+  disputes              DisputeCase[]
+
+  @@index([buyerAgentId, status])
+  @@index([sellerAgentId, status])
+  @@index([onChainEscrowId])
+}
+
+model EscrowMilestone {
+  id              String          @id @default(cuid())
+  escrowId        String
+  escrow          EscrowAgreement @relation(fields: [escrowId], references: [id], onDelete: Cascade)
+  index           Int
+  title           String
+  amount          Float
+  status          String          @default("PENDING") // PENDING | RELEASED
+  deliverableHash String?
+  releaseTxHash   String?
+  releasedAt      DateTime?
+
+  @@unique([escrowId, index])
+}
+
+model TaskSubmission {
+  id              String               @id @default(cuid())
+  escrowId        String
+  escrow          EscrowAgreement      @relation(fields: [escrowId], references: [id], onDelete: Cascade)
+  sellerAgentId   String
+  sellerAgent     AgentProfile         @relation(fields: [sellerAgentId], references: [id])
+  deliverableUri  String
+  deliverableHash String
+  payload         Json?
+  metadata        Json                 @default("{}")
+  submitTxHash    String?
+  submittedAt     DateTime             @default(now())
+  verifications   VerificationRecord[]
+
+  @@index([escrowId])
+}
+
+model VerificationRecord {
+  id               String          @id @default(cuid())
+  escrowId         String
+  escrow           EscrowAgreement @relation(fields: [escrowId], references: [id], onDelete: Cascade)
+  submissionId     String?
+  submission       TaskSubmission? @relation(fields: [submissionId], references: [id], onDelete: SetNull)
+  method           String          // DATA_TASK | CODE_TASK | API_TASK | RESEARCH_TASK | BUYER_APPROVAL
+  passed           Boolean
+  checks           Json
+  requiredMask     Int
+  observedMask     Int
+  failedMask       Int             @default(0)
+  evidenceHash     String
+  tapeOutTxHash    String?
+  verifierIdentity String
+  createdAt        DateTime        @default(now())
+
+  @@index([escrowId])
+}
+
+model DisputeCase {
+  id              String          @id @default(cuid())
+  escrowId        String
+  escrow          EscrowAgreement @relation(fields: [escrowId], references: [id], onDelete: Cascade)
+  openedBy        String
+  reason          String
+  evidenceUri     String?
+  status          String          @default("OPEN") // OPEN | RESOLVED
+  arbiterDecision Json?
+  resolutionTx    String?
+  createdAt       DateTime        @default(now())
+  resolvedAt      DateTime?
+
+  @@index([escrowId, status])
+}
+
+model ApiKey {
+  id         String    @id @default(cuid())
+  name       String
+  keyPrefix  String
+  keyHash    String    @unique
+  ownerAddr  String
+  scopes     Json      @default("[]")
+  rateLimit  Int       @default(60)
+  active     Boolean   @default(true)
+  lastUsedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([ownerAddr])
+}
+
+model WebhookEndpoint {
+  id         String   @id @default(cuid())
+  ownerAddr  String
+  url        String
+  secretHash String
+  events     Json     @default("[]")
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now())
+
+  @@index([ownerAddr])
+}
+
+

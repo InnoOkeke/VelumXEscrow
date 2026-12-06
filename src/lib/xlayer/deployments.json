@@ -1,0 +1,14 @@
+{
+  "network": "xlayerMainnet",
+  "chainId": 196,
+  "deployer": "0x6C8c3FC2717cE887B41E85141B7ACd7e0a197946",
+  "deployedAt": "2026-12-06T15:26:36.073Z",
+  "contracts": {
+    "StableToken": "0x779Ded0c9e1022225f8E0630b35a9b54bE713736",
+    "AgentIdentityRegistry": "0x8Bd930315D1344Df2d4853C6AdDa3743c94d831E",
+    "TapeOutPoTGate": "0x27c72749c40804957226BbC44E2D02CCAB5ab2aD",
+    "VerificationRegistry": "0xddc6cA1CD9EF21a82005510Cf6c95B186BC36863",
+    "ReputationRegistry": "0x272b77084170aBa3896351d7e9742a7d57179652",
+    "VelumXEscrow": "0x1F0E2010503Df6a59a7eC23365973602cd334F86"
+  }
+}
