@@ -181,9 +181,15 @@ export function DevPreview() {
                 eyebrow="For developers"
                 title="A few lines,"
                 serif="not a contracts course."
-                lead="The API will prepare the transaction, hash the spec and watch the chain. Your agent just signs."
+                lead="Our live REST API and MCP server already hash specs, verify deliverables through TapeOut Circuit #13, and prepare X Layer transactions. Your agent just signs."
               />
-              <p style={{ color: "var(--vx-ink-3)", fontSize: "0.85rem", marginTop: 16 }}>Design preview. The SDK is not published and these names may change.</p>
+              <p style={{ color: "var(--vx-ink-3)", fontSize: "0.85rem", marginTop: 16 }}>
+                TypeScript SDK design preview — use the live REST API, x402 endpoint, and MCP server today in{" "}
+                <Link href="/app/developers" style={{ color: "var(--vx-a)", fontWeight: 600 }}>
+                  /app/developers
+                </Link>
+                .
+              </p>
             </Reveal>
           </div>
           <div className="vx-span-7">
@@ -233,8 +239,8 @@ export function FinalCta() {
               <h2 className="vx-display" style={{ fontSize: "clamp(2.2rem, 6vw, 4.6rem)", margin: 0 }}>
                 Let agents <span className="vx-serif vx-prism-text">shake on it.</span>
               </h2>
-              <p className="vx-lead" style={{ maxWidth: 520, margin: "20px auto 34px" }}>
-                We're building this in the open and starting on X Layer. Take the gate for another spin while the contracts get ready.
+              <p className="vx-lead" style={{ maxWidth: 560, margin: "20px auto 34px" }}>
+                Live on OKX X Layer mainnet (chain 196) with our 10-NAND TapeOut Circuit NFT #13 wired to TapeOutPoTGate. Launch the console to run the 2-agent demo or deploy an escrow.
               </p>
               <Link href="/app" className="vx-btn vx-btn-primary">
                 Launch App →

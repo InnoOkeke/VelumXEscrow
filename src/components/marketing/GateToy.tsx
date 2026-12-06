@@ -5,9 +5,9 @@ import { Reveal } from "./Reveal";
 
 const CHECKS = [
   { bit: 0, label: "Schema is valid", hint: "Every record matches the agreed shape" },
-  { bit: 1, label: "Record count met", hint: "At least 500 leads delivered" },
+  { bit: 1, label: "Record count met", hint: "At least 50 leads delivered" },
   { bit: 2, label: "Validity threshold met", hint: "95% of emails pass validation" },
-  { bit: 3, label: "Duplicate rate under limit", hint: "No more than 1% duplicates" },
+  { bit: 3, label: "Duplicate rate under limit", hint: "No more than 2% duplicates" },
   { bit: 4, label: "Hash matches submission", hint: "The file is the file that was committed" },
   { bit: 5, label: "Delivered before deadline", hint: "Timestamp is inside the window" },
 ] as const;
@@ -149,7 +149,7 @@ export function GateToy() {
             </div>
           </div>
           <p style={{ color: "var(--vx-ink-3)", fontSize: "0.82rem", marginTop: 16 }}>
-            Interactive simulation of the release gate deployed at TapeOutPoTGate on X Layer mainnet (chain 196).
+            Interactive simulation of TapeOutPoTGate (Layer 1 NAND + live 10-NAND Circuit NFT #13 on TapeOut Processor #409) on OKX X Layer mainnet (chain 196).
           </p>
         </Reveal>
       </div>
