@@ -114,6 +114,8 @@ export async function POST(req: NextRequest) {
       const payToLower = deployments.deployer.toLowerCase();
       const tokenLower = XLAYER_CONTRACTS.StableToken.toLowerCase();
       let paidEnough = false;
+      let payerAddress: string | undefined;
+      let paidValue = BigInt(0);
 
       for (const log of receipt.logs) {
         if (log.address.toLowerCase() !== tokenLower) continue;
@@ -129,6 +131,8 @@ export async function POST(req: NextRequest) {
             decoded.args.value >= X402_PRICE_BASE_UNITS
           ) {
             paidEnough = true;
+            payerAddress = decoded.args.from.toLowerCase();
+            paidValue = decoded.args.value;
             break;
           }
         } catch {
@@ -144,8 +148,50 @@ export async function POST(req: NextRequest) {
         return NextResponse.json(challenge, { status: 402 });
       }
 
+      const normalizedTxHash = txHash.toLowerCase();
+      const alreadyRedeemed = await prisma.x402Receipt.findUnique({
+        where: { txHash: normalizedTxHash },
+      });
+      if (alreadyRedeemed) {
+        const challenge = buildChallengePayload(
+          req,
+          "Payment txHash already redeemed (x402 replay blocked)."
+        );
+        return NextResponse.json(challenge, {
+          status: 402,
+          headers: {
+            "X-PAYMENT-REQUIRED": Buffer.from(JSON.stringify(challenge)).toString("base64"),
+          },
+        });
+      }
+
+      try {
+        await prisma.x402Receipt.create({
+          data: {
+            txHash: normalizedTxHash,
+            payerAddress: payerAddress ?? null,
+            amountBaseUnits: paidValue.toString(),
+            endpoint: req.nextUrl.pathname,
+          },
+        });
+      } catch (dbErr: any) {
+        if (dbErr?.code === "P2002") {
+          const challenge = buildChallengePayload(
+            req,
+            "Payment txHash already redeemed (x402 replay blocked)."
+          );
+          return NextResponse.json(challenge, {
+            status: 402,
+            headers: {
+              "X-PAYMENT-REQUIRED": Buffer.from(JSON.stringify(challenge)).toString("base64"),
+            },
+          });
+        }
+        throw dbErr;
+      }
+
       paymentMethod = "x402-onchain";
-      verifiedTxHash = txHash;
+      verifiedTxHash = normalizedTxHash;
     }
 
     if (!paymentMethod) {

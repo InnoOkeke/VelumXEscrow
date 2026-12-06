@@ -43,6 +43,34 @@ async function main() {
     (await e.verificationRegistry()) === c.VerificationRegistry,
     (await e.reputationRegistry()) === c.ReputationRegistry);
   console.log("reputation -> escrow:", (await rep.escrowContract()) === c.VelumXEscrow);
+
+  const gateAbi = [
+    "function processor() view returns (address)",
+    "function circuitId() view returns (uint256)",
+    "function circuitEnabled() view returns (bool)",
+    "function evaluateConditionBitmask(uint8 requiredMask, uint8 observedMask) view returns (bool passed, uint8 failedMask)",
+  ];
+  const gate = new ethers.Contract(c.TapeOutPoTGate, gateAbi, provider);
+  const [procAddr, cid, enabled, passRes, failRes] = await Promise.all([
+    gate.processor(),
+    gate.circuitId(),
+    gate.circuitEnabled(),
+    gate.evaluateConditionBitmask(63, 63),
+    gate.evaluateConditionBitmask(63, 59),
+  ]);
+  const expectedProc = "0x39E44DbA62811E87fDe122CA4d6c082568a384D0";
+  console.log("tapeOut processor:", procAddr, "circuitId:", cid.toString(), "enabled:", enabled);
+  console.log("gate(63,63):", passRes[0], Number(passRes[1]), "gate(63,59):", failRes[0], Number(failRes[1]));
+  if (
+    !enabled ||
+    procAddr.toLowerCase() !== expectedProc.toLowerCase() ||
+    cid <= 0n ||
+    passRes[0] !== true ||
+    failRes[0] !== false ||
+    Number(failRes[1]) !== 4
+  ) {
+    throw new Error("TapeOutPoTGate live circuit check failed");
+  }
 }
 
 main().catch((e) => {

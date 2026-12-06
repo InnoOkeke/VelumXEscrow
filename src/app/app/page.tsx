@@ -178,7 +178,7 @@ export default function AppOverviewPage() {
             PROTOCOL CAP &amp; FEE
           </div>
           <div style={{ fontSize: "1.9rem", fontWeight: 650, marginTop: 8 }}>
-            ${overview?.onChain.usdt0MaxCap ?? "50.00"}
+            ${overview?.onChain.usdt0MaxCap ?? "100.00"}
           </div>
           <div style={{ fontSize: "0.8rem", color: "var(--vx-ink-2)", marginTop: 4 }}>
             {((overview?.onChain.protocolFeeBps ?? 75) / 100).toFixed(2)}% settlement fee ·{" "}
@@ -338,7 +338,14 @@ export default function AppOverviewPage() {
             </h2>
             <p style={{ margin: 0, fontSize: "0.86rem", color: "var(--vx-ink-2)", lineHeight: 1.55 }}>
               Queries your deployed <code className="vx-mono">TapeOutPoTGate</code> (
-              {overview?.onChain.tapeOutCircuitEnabled ? "Layer 2 circuit ENABLED" : "Layer 1 NAND gate active"}) and live TapeOut Processor #409 (<code className="vx-mono">eval(4, 0x0b)</code> / <code className="vx-mono">eval(4, 0x17)</code>) directly from X Layer mainnet.
+              {overview?.onChain.tapeOutCircuitEnabled ? (
+                <strong style={{ color: "var(--vx-ok)" }}>
+                  Layer 2 Circuit #{overview.onChain.tapeOutCircuitId} ENABLED
+                </strong>
+              ) : (
+                "Layer 1 NAND gate active"
+              )}
+              ) and VelumX&rsquo;s live 10-NAND TAP-02 Circuit NFT on Processor #409 directly from X Layer mainnet.
             </p>
           </div>
 
@@ -383,10 +390,12 @@ export default function AppOverviewPage() {
 
             <div style={{ padding: 14, borderRadius: 14, background: "var(--vx-bg-2)", border: "1px solid var(--vx-line)" }}>
               <div className="vx-mono" style={{ fontSize: "0.74rem", fontWeight: 700, color: "var(--vx-a)" }}>
-                LIVE TAPEOUT PROCESSOR #409 (0x39E4...84D0)
+                {probeResult.velumxCircuit
+                  ? `VELUMX CIRCUIT NFT #${probeResult.velumxCircuit.circuitId} (${probeResult.velumxCircuit.nIn}-IN / ${probeResult.velumxCircuit.nOut}-OUT · ${probeResult.velumxCircuit.gateCount} NAND GATES)`
+                  : "TAPEOUT PROCESSOR #409 (0x39E4...84D0)"}
               </div>
               <div style={{ display: "grid", gap: 6, marginTop: 8, fontSize: "0.8rem" }}>
-                {(probeResult.tapeOutProcessor409?.cases || []).map((c: any) => (
+                {(probeResult.velumxCircuit?.cases || []).map((c: any) => (
                   <div key={c.label} className="vx-mono" style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
                     <span>{c.label}</span>
                     <span style={{ color: c.ok ? "var(--vx-ok)" : "var(--vx-bad)", fontWeight: 700 }}>

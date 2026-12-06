@@ -10,5 +10,17 @@
     "VerificationRegistry": "0xddc6cA1CD9EF21a82005510Cf6c95B186BC36863",
     "ReputationRegistry": "0x272b77084170aBa3896351d7e9742a7d57179652",
     "VelumXEscrow": "0x1F0E2010503Df6a59a7eC23365973602cd334F86"
+  },
+  "tapeOutCircuit": {
+    "processor": "0x39E44DbA62811E87fDe122CA4d6c082568a384D0",
+    "circuitId": 13,
+    "nIn": 6,
+    "nOut": 1,
+    "gateCount": 10,
+    "netlistHex": "0x0000000200000300000008000008000000040000050000000a00000a000000060000070000000c00000c0000000900000b0000000e00000e0000000f00000d00000010000010",
+    "mintTxHash": "0xf6186ebdce340ac22586f4190910a986aaedd07d389a986c82ea559fc1c5955b",
+    "tapeOutTxHash": "0x6e150180fa7f2a88cd7cc4192361dfd1ea99f0f0495ecf8ff70b718f65fc9bbc",
+    "wireGateTxHash": "0xe771d74add2359e7357097400c4edf690c70d5e54d17199a0de8ba77e40d2148",
+    "enabled": true
   }
 }

@@ -18,9 +18,8 @@ export async function GET() {
       circuitId,
       circuitEnabled,
       gatePassRes,
+      gatePartialRes,
       gateFailRes,
-      tapeOutAllowOut,
-      tapeOutDenyOut,
     ] = await Promise.all([
       xLayerPublicClient.getBlockNumber(),
       xLayerPublicClient.readContract({
@@ -48,21 +47,88 @@ export async function GET() {
         address: XLAYER_CONTRACTS.TapeOutPoTGate,
         abi: TAPEOUT_GATE_ABI,
         functionName: "evaluateConditionBitmask",
+        args: [7, 7],
+      }),
+      xLayerPublicClient.readContract({
+        address: XLAYER_CONTRACTS.TapeOutPoTGate,
+        abi: TAPEOUT_GATE_ABI,
+        functionName: "evaluateConditionBitmask",
         args: [63, 59],
       }),
-      xLayerPublicClient.readContract({
-        address: TAPEOUT_PROCESSOR_MAINNET,
-        abi: TAPEOUT_PROCESSOR_ABI,
-        functionName: "eval",
-        args: [BigInt(4), "0x0b"],
-      }),
-      xLayerPublicClient.readContract({
-        address: TAPEOUT_PROCESSOR_MAINNET,
-        abi: TAPEOUT_PROCESSOR_ABI,
-        functionName: "eval",
-        args: [BigInt(4), "0x17"],
-      }),
     ]);
+
+    const cidNum = Number(circuitId);
+    const activeProc =
+      processor && processor !== "0x0000000000000000000000000000000000000000"
+        ? (processor as `0x${string}`)
+        : TAPEOUT_PROCESSOR_MAINNET;
+
+    let velumxCircuit: any = null;
+    if (circuitEnabled && cidNum > 0) {
+      const [info, owner, evalAllPass, evalBit2Fail, evalZero] = await Promise.all([
+        xLayerPublicClient.readContract({
+          address: activeProc,
+          abi: TAPEOUT_PROCESSOR_ABI,
+          functionName: "circuitInfo",
+          args: [BigInt(cidNum)],
+        }),
+        xLayerPublicClient.readContract({
+          address: activeProc,
+          abi: TAPEOUT_PROCESSOR_ABI,
+          functionName: "ownerOf",
+          args: [BigInt(cidNum)],
+        }),
+        xLayerPublicClient.readContract({
+          address: activeProc,
+          abi: TAPEOUT_PROCESSOR_ABI,
+          functionName: "eval",
+          args: [BigInt(cidNum), "0x3f"],
+        }),
+        xLayerPublicClient.readContract({
+          address: activeProc,
+          abi: TAPEOUT_PROCESSOR_ABI,
+          functionName: "eval",
+          args: [BigInt(cidNum), "0x3b"],
+        }),
+        xLayerPublicClient.readContract({
+          address: activeProc,
+          abi: TAPEOUT_PROCESSOR_ABI,
+          functionName: "eval",
+          args: [BigInt(cidNum), "0x00"],
+        }),
+      ]);
+
+      velumxCircuit = {
+        processor: activeProc,
+        explorerUrl: XLAYER_EXPLORER_ADDRESS(activeProc),
+        circuitId: cidNum,
+        owner,
+        nIn: Number(info[0]),
+        nOut: Number(info[1]),
+        nState: Number(info[2]),
+        gateCount: Number(info[3]),
+        cases: [
+          {
+            label: `eval(#${cidNum}, 0x3f) [all 6 checks pass]`,
+            output: evalAllPass,
+            expected: "0x01",
+            ok: evalAllPass === "0x01",
+          },
+          {
+            label: `eval(#${cidNum}, 0x3b) [bit 2 missing -> deny]`,
+            output: evalBit2Fail,
+            expected: "0x00",
+            ok: evalBit2Fail === "0x00",
+          },
+          {
+            label: `eval(#${cidNum}, 0x00) [all missing -> deny]`,
+            output: evalZero,
+            expected: "0x00",
+            ok: evalZero === "0x00",
+          },
+        ],
+      };
+    }
 
     return NextResponse.json({
       chainId: XLAYER_CHAIN_ID,
@@ -72,13 +138,19 @@ export async function GET() {
         address: XLAYER_CONTRACTS.TapeOutPoTGate,
         explorerUrl: XLAYER_EXPLORER_ADDRESS(XLAYER_CONTRACTS.TapeOutPoTGate),
         processor,
-        circuitId: Number(circuitId),
+        circuitId: cidNum,
         circuitEnabled: Boolean(circuitEnabled),
         cases: [
           {
             label: "evaluateConditionBitmask(63, 63)",
             passed: gatePassRes[0],
             failedMask: Number(gatePassRes[1]),
+            expectedPassed: true,
+          },
+          {
+            label: "evaluateConditionBitmask(7, 7)",
+            passed: gatePartialRes[0],
+            failedMask: Number(gatePartialRes[1]),
             expectedPassed: true,
           },
           {
@@ -89,25 +161,7 @@ export async function GET() {
           },
         ],
       },
-      tapeOutProcessor409: {
-        address: TAPEOUT_PROCESSOR_MAINNET,
-        explorerUrl: XLAYER_EXPLORER_ADDRESS(TAPEOUT_PROCESSOR_MAINNET),
-        referenceCircuitId: 4,
-        cases: [
-          {
-            label: "eval(4, 0x0b) [allow path]",
-            output: tapeOutAllowOut,
-            expected: "0x01",
-            ok: tapeOutAllowOut === "0x01",
-          },
-          {
-            label: "eval(4, 0x17) [frozen/deny path]",
-            output: tapeOutDenyOut,
-            expected: "0x00",
-            ok: tapeOutDenyOut === "0x00",
-          },
-        ],
-      },
+      velumxCircuit,
     });
   } catch (error: any) {
     return NextResponse.json(

@@ -42,6 +42,8 @@ export const TAPEOUT_GATE_ABI = parseAbi([
 
 export const TAPEOUT_PROCESSOR_ABI = parseAbi([
   "function eval(uint256 circuitId, bytes input) view returns (bytes)",
+  "function circuitInfo(uint256 id) view returns (uint32 nIn, uint32 nOut, uint32 nState, uint32 gateCount)",
+  "function ownerOf(uint256 id) view returns (address)",
 ]);
 
 export const VERIFICATION_REGISTRY_ABI = parseAbi([

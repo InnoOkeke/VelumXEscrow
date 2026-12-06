@@ -377,4 +377,15 @@ model WebhookEndpoint {
   @@index([ownerAddr])
 }
 
+model X402Receipt {
+  id              String   @id @default(cuid())
+  txHash          String   @unique
+  payerAddress    String?
+  amountBaseUnits String
+  endpoint        String
+  createdAt       DateTime @default(now())
+
+  @@index([txHash])
+}
+
 

@@ -134,7 +134,7 @@ export function Reputation() {
 
 const STACK: { name: string; status: string; color: string }[] = [
   { name: "OKX X Layer", status: "Deployed on mainnet, chain 196", color: "var(--vx-c)" },
-  { name: "TapeOut circuits", status: "6-bit gate deployed + Processor #409 live", color: "var(--vx-c)" },
+  { name: "TapeOut circuits", status: "10-NAND Circuit NFT #13 live on Processor #409", color: "var(--vx-c)" },
   { name: "ERC-8004 agent identity", status: "Aligned, registries deployed", color: "var(--vx-d)" },
   { name: "ERC-8183 agent commerce", status: "Draft standard, aligning", color: "var(--vx-d)" },
   { name: "x402 payments", status: "HTTP 402 + USD₮0 verification live", color: "var(--vx-c)" },

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
@@ -13,7 +13,7 @@ import {
   Cpu,
   Lock,
 } from "lucide-react";
-import { useAccount, usePublicClient, useWriteContract } from "wagmi";
+import { useAccount, usePublicClient, useReadContract, useWriteContract } from "wagmi";
 import {
   ERC20_ABI,
   VELUMX_ESCROW_ABI,
@@ -24,36 +24,92 @@ import {
 import { XLAYER_EXPLORER_TX } from "@/lib/xlayer/config";
 import { useToast } from "@/components/ui/ToastProvider";
 
-const SAMPLE_GOOD_DATA = {
-  records: Array.from({ length: 50 }, (_, i) => ({
-    company: `Enterprise Guild ${i + 1}`,
-    email: `ops${i + 1}@guild${i + 1}.example.com`,
-    domain: `guild${i + 1}.example.com`,
-  })),
-};
-
-const SAMPLE_BAD_DATA = {
-  records: Array.from({ length: 50 }, (_, i) => ({
-    company: `Enterprise Guild ${i + 1}`,
-    email: i < 20 ? `broken-email-${i + 1}` : `ops${i + 1}@guild${i + 1}.example.com`,
-    domain: `guild${i + 1}.example.com`,
-  })),
-};
+function getSamplePayload(category: string, corrupted: boolean) {
+  const cat = String(category || "DATA").toUpperCase();
+  if (cat === "CODE") {
+    return corrupted
+      ? {
+          exitCode: 1,
+          testsPassed: 2,
+          coverage: 41,
+          artifactHash: "0xdeadbeef00000000000000000000000000000000000000000000000000000001",
+          reproducible: false,
+        }
+      : {
+          exitCode: 0,
+          testsPassed: 12,
+          coverage: 92,
+          artifactHash: "0x7c9e8d2b4a1f6053c8e7a1d9b2f4e6c8a0d2f4e6c8a0d2f4e6c8a0d2f4e6c8a0",
+          reproducible: true,
+        };
+  }
+  if (cat === "API") {
+    return corrupted
+      ? {
+          statusCode: 500,
+          latencyMs: 4200,
+          body: {},
+        }
+      : {
+          statusCode: 200,
+          latencyMs: 145,
+          body: { data: { ok: true, chainId: 196 } },
+          executionReceiptSig: "0x9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b",
+        };
+  }
+  if (cat === "RESEARCH") {
+    return corrupted
+      ? {
+          summary: "Too short",
+          sources: ["not-a-url"],
+        }
+      : {
+          summary:
+            "Comprehensive X Layer autonomous agent settlement analysis across 3 verified primary technical specifications and on-chain proofs.",
+          sources: [
+            "https://docs.xlayer.tech",
+            "https://eips.ethereum.org/EIPS/eip-8004",
+            "https://github.com/TapeOutProtocol/TAPs",
+          ],
+        };
+  }
+  return {
+    records: Array.from({ length: 50 }, (_, i) => ({
+      company: `Enterprise Guild ${i + 1}`,
+      email:
+        corrupted && i < 20
+          ? `broken-email-${i + 1}`
+          : `ops${i + 1}@guild${i + 1}.example.com`,
+      domain: `guild${i + 1}.example.com`,
+    })),
+  };
+}
 
 export default function EscrowDetailPage() {
   const params = useParams();
   const id = String(params?.id || "");
   const toast = useToast();
-  const { isConnected } = useAccount();
+  const { address, isConnected } = useAccount();
   const publicClient = usePublicClient({ chainId: XLAYER_CHAIN_ID });
   const { writeContractAsync } = useWriteContract();
+  const { data: isAuthorizedVerifier } = useReadContract({
+    address: XLAYER_CONTRACTS.VerificationRegistry,
+    abi: VERIFICATION_REGISTRY_ABI,
+    functionName: "authorizedVerifiers",
+    args: address ? [address] : undefined,
+    chainId: XLAYER_CHAIN_ID,
+    query: { enabled: Boolean(address) },
+  });
 
   const [escrow, setEscrow] = useState<any>(null);
   const [onChainState, setOnChainState] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
 
-  const [payloadText, setPayloadText] = useState(JSON.stringify(SAMPLE_GOOD_DATA, null, 2));
+  const [payloadText, setPayloadText] = useState(() =>
+    JSON.stringify(getSamplePayload("DATA", false), null, 2)
+  );
+  const payloadInitialized = useRef(false);
   const [deliverableUri, setDeliverableUri] = useState("tape://relay1.taperelay.com/pkg-001");
   const [disputeReason, setDisputeReason] = useState("");
   const [sellerPayoutInput, setSellerPayoutInput] = useState("10");
@@ -66,6 +122,11 @@ export default function EscrowDetailPage() {
         const data = await res.json();
         setEscrow(data.escrow);
         setOnChainState(data.onChainState);
+        if (!payloadInitialized.current && data.escrow) {
+          payloadInitialized.current = true;
+          const cat = String(data.escrow?.taskSpec?.category || "DATA");
+          setPayloadText(JSON.stringify(getSamplePayload(cat, false), null, 2));
+        }
       }
     } finally {
       setLoading(false);
@@ -321,6 +382,7 @@ export default function EscrowDetailPage() {
     return <div style={{ color: "var(--vx-bad)", padding: 24 }}>Escrow not found.</div>;
   }
 
+  const taskCategory = String(escrow.taskSpec?.category || "DATA").toUpperCase();
   const latestSubmission = escrow.submissions?.[0];
   const latestVerification = escrow.verifications?.[0];
   const latestChecks: any[] = Array.isArray(latestVerification?.checks)
@@ -438,13 +500,36 @@ export default function EscrowDetailPage() {
             <button type="button" disabled={busy} onClick={() => handleOnChainAction("submit")} className="vx-btn" style={{ height: 38, padding: "0 14px", fontSize: "0.82rem" }}>
               3. Submit Hash On-Chain
             </button>
-            <button type="button" disabled={busy} onClick={() => handleOnChainAction("verify_registry")} className="vx-btn" style={{ height: 38, padding: "0 14px", fontSize: "0.82rem" }}>
+            <button
+              type="button"
+              disabled={busy || (isConnected && isAuthorizedVerifier === false)}
+              onClick={() => handleOnChainAction("verify_registry")}
+              className="vx-btn"
+              style={{
+                height: 38,
+                padding: "0 14px",
+                fontSize: "0.82rem",
+                opacity: isConnected && isAuthorizedVerifier === false ? 0.5 : 1,
+              }}
+            >
               4. Record PoT On-Chain
             </button>
             <button type="button" disabled={busy} onClick={() => handleOnChainAction("release_pot")} className="vx-btn vx-btn-primary" style={{ height: 38, padding: "0 16px", fontSize: "0.82rem" }}>
               5. Release After PoT
             </button>
+            {escrow.verificationMode !== "DETERMINISTIC_POT" && (
+              <button type="button" disabled={busy} onClick={() => handleOnChainAction("approve_release")} className="vx-btn" style={{ height: 38, padding: "0 14px", fontSize: "0.82rem" }}>
+                Buyer Approve &amp; Release
+              </button>
+            )}
           </div>
+          {isConnected && isAuthorizedVerifier === false && (
+            <div style={{ fontSize: "0.78rem", color: "var(--vx-d)" }}>
+              Connected wallet ({address?.slice(0, 6)}...{address?.slice(-4)}) is not in{" "}
+              <code className="vx-mono">VerificationRegistry.authorizedVerifiers</code>. Connect the
+              authorized verifier wallet to run Step 4 (or use Buyer Approve &amp; Release in BUYER_APPROVAL / HYBRID mode).
+            </div>
+          )}
         </section>
       )}
 
@@ -458,19 +543,19 @@ export default function EscrowDetailPage() {
             <div style={{ display: "flex", gap: 6 }}>
               <button
                 type="button"
-                onClick={() => setPayloadText(JSON.stringify(SAMPLE_GOOD_DATA, null, 2))}
+                onClick={() => setPayloadText(JSON.stringify(getSamplePayload(taskCategory, false), null, 2))}
                 className="vx-pill"
                 style={{ cursor: "pointer", fontSize: "0.72rem" }}
               >
-                Load Valid Sample
+                Load Valid {taskCategory} Sample
               </button>
               <button
                 type="button"
-                onClick={() => setPayloadText(JSON.stringify(SAMPLE_BAD_DATA, null, 2))}
+                onClick={() => setPayloadText(JSON.stringify(getSamplePayload(taskCategory, true), null, 2))}
                 className="vx-pill"
                 style={{ cursor: "pointer", fontSize: "0.72rem", color: "var(--vx-bad)" }}
               >
-                Load Corrupted Sample
+                Load Corrupted {taskCategory} Sample
               </button>
             </div>
           </div>
@@ -593,26 +678,33 @@ export default function EscrowDetailPage() {
 
           {/* Settlement Actions */}
           {escrow.status !== "RELEASED" && escrow.status !== "REFUNDED" && (
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", paddingTop: 8, borderTop: "1px solid var(--vx-line)" }}>
-              <button
-                type="button"
-                disabled={busy || !latestVerification?.passed}
-                onClick={() => updateEscrowStatus("RELEASED")}
-                className="vx-btn vx-btn-primary"
-                style={{ height: 38, padding: "0 14px", fontSize: "0.82rem", opacity: latestVerification?.passed ? 1 : 0.45 }}
-              >
-                <ShieldCheck size={14} /> Release Escrow
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => updateEscrowStatus("REFUNDED")}
-                className="vx-btn"
-                style={{ height: 38, padding: "0 14px", fontSize: "0.82rem" }}
-              >
-                <Lock size={14} /> Refund Buyer
-              </button>
-            </div>
+            escrow.onChainEscrowId ? (
+              <div style={{ fontSize: "0.8rem", color: "var(--vx-ink-3)", paddingTop: 8, borderTop: "1px solid var(--vx-line)" }}>
+                This escrow is linked to X Layer Mainnet Escrow #{escrow.onChainEscrowId}. Use the{" "}
+                <strong>On-Chain X Layer Controls</strong> panel above to sign settlement transactions.
+              </div>
+            ) : (
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", paddingTop: 8, borderTop: "1px solid var(--vx-line)" }}>
+                <button
+                  type="button"
+                  disabled={busy || !latestVerification?.passed}
+                  onClick={() => updateEscrowStatus("RELEASED")}
+                  className="vx-btn vx-btn-primary"
+                  style={{ height: 38, padding: "0 14px", fontSize: "0.82rem", opacity: latestVerification?.passed ? 1 : 0.45 }}
+                >
+                  <ShieldCheck size={14} /> Release Escrow
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => updateEscrowStatus("REFUNDED")}
+                  className="vx-btn"
+                  style={{ height: 38, padding: "0 14px", fontSize: "0.82rem" }}
+                >
+                  <Lock size={14} /> Refund Buyer
+                </button>
+              </div>
+            )
           )}
         </div>
       </div>

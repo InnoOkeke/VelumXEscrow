@@ -181,8 +181,12 @@ export function runProofOfTaskVerification(input: {
     countDetail = `HTTP ${statusCode} (expected ${expectedStatus})`;
     validityMet = latencyMs <= maxLatencyMs;
     validityDetail = `Latency ${latencyMs}ms (limit ${maxLatencyMs}ms)`;
-    duplicateRateMet = Boolean(input.payload?.executionReceiptSig || true);
-    dupDetail = "Execution receipt timestamped";
+    duplicateRateMet =
+      typeof input.payload?.executionReceiptSig === "string" &&
+      input.payload.executionReceiptSig.trim().length >= 8;
+    dupDetail = duplicateRateMet
+      ? "Signed execution receipt present"
+      : "Missing executionReceiptSig in deliverable payload";
   } else {
     // RESEARCH
     const sources: any[] = Array.isArray(input.payload?.sources) ? input.payload.sources : [];
